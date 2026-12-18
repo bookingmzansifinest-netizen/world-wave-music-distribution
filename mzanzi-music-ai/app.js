@@ -91,7 +91,7 @@
  });
  $("playAll").addEventListener("click",()=>{const audios=Array.from(trackList.querySelectorAll("audio"));audios.forEach(a=>{a.currentTime=0;a.play().catch(()=>{});});});
  $("stopAll").addEventListener("click",()=>trackList.querySelectorAll("audio").forEach(a=>{a.pause();a.currentTime=0;}));
- $("aiBeatBtn").addEventListener("click",()=>say("AI beat generation will be enabled after we secure an API agreement that permits a multi-user music studio. No charge or credit has been used."));
+ $("aiBeatBtn").addEventListener("click",()=>{$("voiceFirstBuilder").scrollIntoView({behavior:"smooth"});say("Use the voice-first generator to create your instrumental.");});
 
 
  // Voice-first beat builder. Original vocal is held separately from instrumental tracks.
@@ -261,7 +261,7 @@
  }
  $("addBeatVersion").addEventListener("change",e=>{Array.from(e.target.files||[]).forEach(f=>{if(f.type.startsWith("audio/"))beatVersions.push({name:f.name,blob:f,url:URL.createObjectURL(f)});});renderBeatVersions();scheduleProjectSave();e.target.value="";});
  $("beatVersionList").addEventListener("click",e=>{const add=e.target.closest("[data-beat-add]");if(add){const b=beatVersions[Number(add.dataset.beatAdd)];if(b){addAudio("Beat version — "+b.name,b.blob);say("Beat version added to your multitrack session.");}return;}const b=e.target.closest("[data-beat-remove]");if(!b)return;const i=Number(b.dataset.beatRemove);URL.revokeObjectURL(beatVersions[i].url);beatVersions.splice(i,1);renderBeatVersions();scheduleProjectSave();});
- $("requestBeatVariation").addEventListener("click",()=>say("You will be able to generate unlimited alternative beat previews after the audio-conditioned music engine is connected. You can already import and compare different beat versions here."));
+ $("requestBeatVariation").addEventListener("click",()=>{if(leadVocalBlob){$("generateVoiceBeat").click();}else{$("voiceFirstBuilder").scrollIntoView({behavior:"smooth"});voiceStatus.textContent="Record or upload your vocal first, then generate another instrumental version.";}});
  // IndexedDB stores complete project blobs locally; export creates a portable .mzanzi JSON backup.
  const DB_NAME="mzanzi-studio-projects",DB_STORE="projects";let saveTimer=null;
  function openProjectDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,1);req.onupgradeneeded=()=>req.result.createObjectStore(DB_STORE,{keyPath:"id"});req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
