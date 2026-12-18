@@ -30,7 +30,7 @@ Run that only on the actual public launch date. It starts the same seven-day tri
 Real AI audio generation is prepared but is not active until the Supabase Edge Function is deployed and the Mureka API secret is configured. The Generate action does not deduct Mzanzi platform credits. Mureka API usage is billed separately by Mureka. Never put the Mureka key in browser code. Confirm your Mureka API account permits your intended multi-user commercial service before launch.
 
 ## Hosting
-https://fullgospelbethelfamily.github.io/world-wave-music-distribution/mzanzi-music-ai/
+https://bookingmzansifinest-netizen.github.io/world-wave-music-distribution/mzanzi-music-ai/
 
 
 ## Mureka voice-to-instrumental backend
