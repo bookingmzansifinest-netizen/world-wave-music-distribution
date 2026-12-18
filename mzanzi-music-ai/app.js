@@ -41,10 +41,13 @@
   entitlement=data;
   $("planStatus").textContent=({starter:"10 free starter track credits",prelaunch:"Registered · launch pending",trial:"7-day launch trial", "monthly-free":"Free monthly plan"})[data.phase]||data.phase;
   $("creditsLeft").textContent=data.credits_remaining+" / "+data.credits_limit;
-  $("downloadStatus").textContent=data.can_download?"Enabled during trial / paid plan":"Locked until subscription";
-  if(data.phase==="starter")$("trialMessage").textContent="Your artist account includes 10 free starter track credits. These are yours to use before the official launch; failed generations must not use a credit.";\n  else if(data.phase==="prelaunch")$("trialMessage").textContent="Your 10 starter credits are used. The official launch date has not been set yet; the 7-day launch trial will begin for everyone on launch day.";
-  else if(data.phase==="trial")$("trialMessage").textContent="Launch trial is active. You have "+data.credits_remaining+" of 10 free song credits remaining. MP3 downloads are enabled during this seven-day period.";
-  else $("trialMessage").textContent="Your launch trial has ended. You receive 2 free song generations per calendar month. You can listen online; downloads require an active paid subscription.";
+  $("downloadStatus").textContent=data.can_download
+   ? (data.subscribed ? "Downloads enabled · paid plan" : data.downloads_remaining+" of 10 free downloads remaining")
+   : "Your 10 free downloads are used · subscription required for more";
+  if(data.phase==="starter") $("trialMessage").textContent="You have 10 free song generations and 10 separate free song downloads. Neither allowance requires payment.";
+  else if(data.phase==="prelaunch") $("trialMessage").textContent="Your 10 free generation credits have been used. Your 10 free downloads remain separate. The official launch date has not been set.";
+  else if(data.phase==="trial") $("trialMessage").textContent="Your launch trial is active. You have "+data.credits_remaining+" free song generations remaining. Your separate 10-download allowance is shown above.";
+  else $("trialMessage").textContent="Your launch trial has ended. Your free generation allowance follows the current monthly rules, and your separate 10 free song downloads remain available. An active subscription is required only after those 10 downloads are used.";
   const {data:songs,error:songError}=await supabase.from("mzanzi_song_jobs").select("id,prompt,genre,language,status,created_at,audio_path").order("created_at",{ascending:false}).limit(30);
   if(songError){$("mySongs").textContent="Your songs will appear here once generation is activated.";return;}
   if(!songs?.length){$("mySongs").textContent="No songs yet. Your generated tracks will appear here once the music engine is connected.";return;}
