@@ -83,7 +83,7 @@
  trackList.addEventListener("click",e=>{
   const p=e.target.closest("[data-play]"),d=e.target.closest("[data-download]"),r=e.target.closest("[data-remove]");
   if(p){const audio=trackList.children[Number(p.dataset.play)]?.querySelector("audio");audio?.play();return;}
-  if(d){const t=studioTracks[Number(d.dataset.download)];if(t){const a=document.createElement("a");a.href=t.url;a.download=t.name.replace(/[^a-z0-9-_]+/gi,"-")+".webm";a.click();}return;}
+  if(d){const t=studioTracks[Number(d.dataset.download)];if(t){const a=document.createElement("a");a.href=t.url;const ext=t.blob.type==="audio/mpeg"?"mp3":t.blob.type==="audio/mp4"||t.blob.type==="audio/x-m4a"?"m4a":t.blob.type==="audio/wav"?"wav":t.blob.type==="audio/ogg"?"ogg":"webm";a.download=t.name.replace(/[^a-z0-9-_]+/gi,"-")+"."+ext;a.click();}return;}
   if(r){const i=Number(r.dataset.remove);URL.revokeObjectURL(studioTracks[i].url);studioTracks.splice(i,1);renderTracks();scheduleProjectSave();}
  });
  $("playAll").addEventListener("click",()=>{const audios=Array.from(trackList.querySelectorAll("audio"));audios.forEach(a=>{a.currentTime=0;a.play().catch(()=>{});});});
@@ -104,7 +104,7 @@
  $("uploadLeadVocal").addEventListener("change",e=>{
   const file=e.target.files?.[0];if(!file)return;
   if(!file.type.startsWith("audio/")){voiceStatus.textContent="Please choose an audio file.";return;}
-  setLeadVocal(file.name.replace(/\\.[^.]+$/,""),file);e.target.value="";
+  setLeadVocal(file.name.replace(/\.[^.]+$/,""),file);e.target.value="";
  });
  async function convertRecordingToMp3(blob){
   if(!window.lamejs?.Mp3Encoder)throw new Error("The audio converter did not load. Please upload an MP3 or M4A file instead.");
