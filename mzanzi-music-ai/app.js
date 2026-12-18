@@ -39,10 +39,10 @@
   $("artistAccount").classList.remove("hidden");$("artistWelcome").textContent="Welcome, "+(user.user_metadata?.stage_name||"Artist");$("artistEmail").textContent=user.email||"";$("accountBtn").textContent="My studio";$("artistAccount").scrollIntoView({behavior:"smooth"});
   const {data,error}=await supabase.rpc("mzanzi_get_entitlement");if(error){$("trialMessage").textContent="Your account is ready, but the credit service needs attention: "+error.message;return;}
   entitlement=data;
-  $("planStatus").textContent=({prelaunch:"Registered · launch pending",trial:"7-day launch trial", "monthly-free":"Free monthly plan"})[data.phase]||data.phase;
+  $("planStatus").textContent=({starter:"10 free starter track credits",prelaunch:"Registered · launch pending",trial:"7-day launch trial", "monthly-free":"Free monthly plan"})[data.phase]||data.phase;
   $("creditsLeft").textContent=data.credits_remaining+" / "+data.credits_limit;
   $("downloadStatus").textContent=data.can_download?"Enabled during trial / paid plan":"Locked until subscription";
-  if(data.phase==="prelaunch")$("trialMessage").textContent="Your account is registered. The official launch date has not been set yet. Your 7-day trial and 10 free song credits will begin for everyone on launch day.";
+  if(data.phase==="starter")$("trialMessage").textContent="Your artist account includes 10 free starter track credits. These are yours to use before the official launch; failed generations must not use a credit.";\n  else if(data.phase==="prelaunch")$("trialMessage").textContent="Your 10 starter credits are used. The official launch date has not been set yet; the 7-day launch trial will begin for everyone on launch day.";
   else if(data.phase==="trial")$("trialMessage").textContent="Launch trial is active. You have "+data.credits_remaining+" of 10 free song credits remaining. MP3 downloads are enabled during this seven-day period.";
   else $("trialMessage").textContent="Your launch trial has ended. You receive 2 free song generations per calendar month. You can listen online; downloads require an active paid subscription.";
   const {data:songs,error:songError}=await supabase.from("mzanzi_song_jobs").select("id,prompt,genre,language,status,created_at,audio_path").order("created_at",{ascending:false}).limit(30);
