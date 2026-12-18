@@ -106,6 +106,34 @@
   if(!file.type.startsWith("audio/")){voiceStatus.textContent="Please choose an audio file.";return;}
   setLeadVocal(file.name.replace(/\\.[^.]+$/,""),file);e.target.value="";
  });
+ async function convertRecordingToMp3(blob){
+  if(!window.lamejs?.Mp3Encoder)throw new Error("The audio converter did not load. Please upload an MP3 or M4A file instead.");
+  const AudioCtx=window.AudioContext||window.webkitAudioContext;
+  if(!AudioCtx)throw new Error("Audio conversion is not supported by this browser.");
+  const ctx=new AudioCtx();
+  try{
+   const decoded=await ctx.decodeAudioData(await blob.arrayBuffer());
+   let audio=decoded;
+   if(![32000,44100,48000].includes(decoded.sampleRate)){
+    const targetRate=44100,channels=Math.min(2,decoded.numberOfChannels);
+    const offline=new OfflineAudioContext(channels,Math.ceil(decoded.duration*targetRate),targetRate);
+    const source=offline.createBufferSource();source.buffer=decoded;source.connect(offline.destination);source.start();
+    audio=await offline.startRendering();
+   }
+   const channels=Math.min(2,audio.numberOfChannels),rate=audio.sampleRate;
+   const encoder=new window.lamejs.Mp3Encoder(channels,rate,128),block=1152,chunks=[];
+   const left=audio.getChannelData(0),right=channels>1?audio.getChannelData(1):null;
+   const toInt16=(data,start,end)=>{const out=new Int16Array(end-start);for(let i=start;i<end;i++){const s=Math.max(-1,Math.min(1,data[i]));out[i-start]=s<0?s*32768:s*32767;}return out;};
+   for(let i=0;i<left.length;i+=block){
+    const end=Math.min(i+block,left.length),l=toInt16(left,i,end);
+    const encoded=channels>1?encoder.encodeBuffer(l,toInt16(right,i,end)):encoder.encodeBuffer(l);
+    if(encoded?.length)chunks.push(new Uint8Array(encoded));
+   }
+   const tail=encoder.flush();if(tail?.length)chunks.push(new Uint8Array(tail));
+   if(!chunks.length)throw new Error("The recording could not be converted to MP3.");
+   return new Blob(chunks,{type:"audio/mpeg"});
+  }finally{await ctx.close().catch(()=>{});}
+ }
  $("recordLeadVocal").addEventListener("click",async()=>{
   if(leadVocalRecorder?.state==="recording"){leadVocalRecorder.stop();$("recordLeadVocal").textContent="● Record lead vocal";$("recordLeadVocal").classList.remove("recording");return;}
   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){voiceStatus.textContent="Microphone recording is not supported in this browser. Please upload a vocal recording instead.";return;}
@@ -113,11 +141,15 @@
    leadVocalStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
    leadVocalRecorder=new MediaRecorder(leadVocalStream);leadVocalChunks=[];
    leadVocalRecorder.ondataavailable=ev=>{if(ev.data.size)leadVocalChunks.push(ev.data);};
-   leadVocalRecorder.onstop=()=>{
-    const blob=new Blob(leadVocalChunks,{type:leadVocalRecorder.mimeType||"audio/webm"});
-    if(blob.size){const name=$("voiceTrackName").value.trim()||"Lead vocal";setLeadVocal(name,blob);addAudio(name,blob);}
+   leadVocalRecorder.onstop=async()=>{
+    const recorded=new Blob(leadVocalChunks,{type:leadVocalRecorder.mimeType||"audio/webm"});
     leadVocalStream?.getTracks().forEach(t=>t.stop());leadVocalStream=null;
-    voiceStatus.textContent="Your lead vocal has been recorded and added to the multitrack session. You can now choose the backing style.";
+    if(recorded.size){
+     const name=$("voiceTrackName").value.trim()||"Lead vocal";
+     voiceStatus.textContent="Converting your recording to MP3…";
+     try{const mp3=await convertRecordingToMp3(recorded);setLeadVocal(name,mp3);addAudio(name,mp3);voiceStatus.textContent="Your lead vocal is ready as MP3 and has been added to the multitrack session. Choose your backing style.";}
+     catch(err){voiceStatus.textContent="Recording saved in this session, but MP3 conversion failed: "+err.message+" Please upload an MP3/M4A vocal to generate a beat.";setLeadVocal(name,recorded);addAudio(name,recorded);}
+    }
    };
    leadVocalRecorder.start();$("recordLeadVocal").textContent="■ Stop recording";$("recordLeadVocal").classList.add("recording");voiceStatus.textContent="Recording your lead vocal… sing your part, then press Stop recording.";
   }catch(err){voiceStatus.textContent=err.name==="NotAllowedError"?"Microphone permission was denied. Allow microphone access or upload a vocal file.":"Could not start recording: "+err.message;}
