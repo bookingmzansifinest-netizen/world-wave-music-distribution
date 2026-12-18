@@ -71,4 +71,3 @@
 .song-transition-grid>div{background:#211e1a;border:1px solid #51432d;border-radius:9px;padding:11px}
 @media(max-width:600px){.song-section-grid,.song-transition-grid{grid-template-columns:1fr}.song-map-head{flex-direction:column}}
 
-.mureka-results{margin:14px 0;padding:14px;border:1px solid #66532f;background:#211e1a;border-radius:12px;color:#f1dfba;font-size:13px;line-height:1.6;overflow-wrap:anywhere}.mureka-results audio{display:block;width:100%;margin:10px 0}.mureka-results a{color:#f2c76e;text-decoration:underline}
