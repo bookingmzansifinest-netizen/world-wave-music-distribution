@@ -108,7 +108,7 @@ Deno.serve(async (req: Request) => {
     });
     const task = await providerJson(generationResponse);
     if (!task?.id) throw new Error("Mureka did not return a generation task ID.");
-    return json({ id: String(task.id), status: task.status || "preparing", user_id: user.id });
+    return json({ id: String(task.id), status: task.status || "preparing" });
   } catch (error) {
     console.error("mureka-voice-beat:", error);
     return json({ error: error instanceof Error ? error.message : "Unexpected generation error." }, 500);
