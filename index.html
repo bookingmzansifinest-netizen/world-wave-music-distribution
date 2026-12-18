@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>World Wave Music Distribution & Submission</title>
+<meta name="description" content="Submit your music, manage releases and track your artist royalties with World Wave.">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
+<style>
+:root{--bg:#0b1220;--panel:#121d30;--panel2:#18263d;--line:#293953;--text:#f4f7fb;--muted:#a9b6c9;--gold:#f5c15d;--blue:#70a8ff;--green:#63d6a0;--red:#ff8585}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0%,#1d3150 0,transparent 35%),var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}button,input,textarea,select{font:inherit}button{cursor:pointer}.wrap{max-width:1100px;margin:auto;padding:22px}.top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:10px 0 25px}.brand{display:flex;align-items:center;gap:12px}.logo{width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,var(--gold),#fff0bf);color:#142033;display:grid;place-items:center;font-weight:900;font-size:20px}.brand strong{display:block;letter-spacing:.04em}.brand small{color:var(--muted)}.nav{display:flex;gap:8px;flex-wrap:wrap}.btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:10px 15px;border-radius:11px;font-weight:650}.btn.primary{background:var(--gold);color:#172033;border-color:var(--gold)}.btn:disabled{opacity:.5;cursor:not-allowed}.hero{padding:38px 0 30px;display:grid;grid-template-columns:1.4fr .8fr;gap:22px;align-items:center}.eyebrow{color:var(--gold);font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:12px}.hero h1{font-size:clamp(36px,6vw,62px);line-height:1.02;letter-spacing:-.04em;margin:12px 0}.hero p{color:var(--muted);max-width:620px}.split{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}.split span{background:#1b2a40;border:1px solid var(--line);border-radius:12px;padding:10px 14px}.split b{color:var(--gold);font-size:20px}.hero-card,.panel,.stat{background:linear-gradient(160deg,#17253b,#101a2b);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 16px 40px #0002}.hero-card h3{margin-top:0}.hero-card li{margin:9px 0;color:var(--muted)}.section{margin:26px 0}.section-head{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}.section h2{font-size:25px;margin:0}.muted{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.stat strong{font-size:27px;color:var(--gold);display:block}.stat span{color:var(--muted);font-size:13px}.panel{margin:14px 0}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:13px}.field{display:flex;flex-direction:column;gap:6px}.field.full{grid-column:1/-1}label{font-size:13px;color:var(--muted);font-weight:650}input,textarea,select{width:100%;border:1px solid var(--line);border-radius:10px;background:#0c1626;color:var(--text);padding:12px;outline:none}input:focus,textarea:focus,select:focus{border-color:var(--blue)}textarea{min-height:90px;resize:vertical}.note{font-size:12px;color:var(--muted)}.hidden{display:none!important}.tabs{display:flex;gap:8px;flex-wrap:wrap}.tabs button.active{border-color:var(--gold);color:var(--gold)}.track{border:1px solid var(--line);border-radius:13px;padding:14px;margin:9px 0;background:#0d1727}.track-top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.pill{font-size:12px;padding:4px 9px;border-radius:99px;background:#26364e;color:#dbe6f6}.pill.approved,.pill.distributed,.pill.paid{background:#123b31;color:#8de7bd}.pill.rejected{background:#49252b;color:#ffb0b0}.message{padding:12px;border-radius:10px;background:#18263d;color:var(--muted);margin:12px 0}.message.error{color:#ffb0b0}.footer{border-top:1px solid var(--line);margin-top:42px;padding:24px 0;color:var(--muted);font-size:13px}.admin-only{border-color:#7b6132}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.right{margin-left:auto}
+@media(max-width:760px){.hero{grid-template-columns:1fr;padding-top:18px}.grid{grid-template-columns:1fr 1fr}.formgrid{grid-template-columns:1fr}.field.full{grid-column:auto}.wrap{padding:16px}.hero h1{font-size:42px}}
+@media(max-width:420px){.grid{grid-template-columns:1fr}.top{align-items:flex-start}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+ <div class="brand"><div class="logo">W</div><div><strong>WORLD WAVE</strong><small>Music Distribution & Submission</small></div></div>
+ <nav class="nav"><button class="btn" id="homeBtn">Home</button><button class="btn" id="accountBtn">Artist portal</button><button class="btn primary" id="authBtn">Sign in / Register</button></nav>
+</header>
+<main>
+<section class="hero" id="home">
+ <div><div class="eyebrow">Your music. Your future.</div><h1>Make your sound<br>travel further.</h1><p>Register as an artist for free, submit your music and follow your release journey from one simple portal.</p><div class="split"><span><b>70%</b><br><small>Artist share</small></span><span><b>30%</b><br><small>World Wave share</small></span><span><b>R0</b><br><small>Artist registration</small></span></div><button class="btn primary" id="heroJoin">Join World Wave</button></div>
+ <aside class="hero-card"><h3>Built around artists</h3><ul><li>Free artist registration</li><li>Free music submission</li><li>Single, EP and album submissions</li><li>Private music-file uploads</li><li>Royalty statements and payout requests</li></ul><p class="note">Royalty shares apply to distributable royalties actually received and recorded for your releases, subject to the artist agreement.</p></aside>
+</section>
+<section class="section" id="portal">
+ <div class="section-head"><div><div class="eyebrow">Artist workspace</div><h2>Your music dashboard</h2></div><div id="signedIn" class="muted">Sign in or register to open your portal.</div></div>
+ <div id="authPanel" class="panel">
+  <div class="tabs"><button class="btn active" id="loginTab">Sign in</button><button class="btn" id="registerTab">Create free artist account</button></div>
+  <form id="authForm" class="section">
+   <div class="formgrid">
+    <div class="field full" id="nameField"><label for="fullName">Full name</label><input id="fullName" autocomplete="name" placeholder="Your full name"></div>
+    <div class="field full" id="artistField"><label for="artistName">Artist / stage name</label><input id="artistName" placeholder="Your artist name"></div>
+    <div class="field"><label for="email">Email address</label><input id="email" type="email" required autocomplete="email" placeholder="you@example.com"></div>
+    <div class="field"><label for="password">Password</label><input id="password" type="password" required minlength="8" autocomplete="current-password" placeholder="At least 8 characters"></div>
+   </div>
+   <p class="note" id="authHint">Use your registered email and password to sign in.</p>
+   <button class="btn primary" id="authSubmit" type="submit">Sign in</button>
+  </form>
+  <div id="authMessage" class="message hidden" role="status"></div>
+ </div>
+ <div id="dashboard" class="hidden">
+  <div class="grid">
+   <div class="stat"><strong>70 / 30</strong><span>Artist / World Wave royalty split</span></div>
+   <div class="stat"><strong id="submissionCount">0</strong><span>Your music submissions</span></div>
+   <div class="stat"><strong id="royaltyTotal">R0.00</strong><span>Your recorded artist royalties</span></div>
+  </div>
+  <div class="panel">
+   <div class="section-head"><div><h2>Artist profile</h2><p class="muted">Keep your contact and artist details up to date.</p></div></div>
+   <form id="profileForm" class="formgrid">
+    <div class="field"><label for="profileFullName">Full name</label><input id="profileFullName" required></div>
+    <div class="field"><label for="profileArtistName">Artist name</label><input id="profileArtistName" required></div>
+    <div class="field"><label for="profilePhone">Phone / WhatsApp</label><input id="profilePhone"></div>
+    <div class="field"><label for="profileCountry">Country</label><input id="profileCountry" value="South Africa"></div>
+    <div class="field full"><label for="profileBio">Artist biography</label><textarea id="profileBio" placeholder="Tell us about your music"></textarea></div>
+    <div class="field full"><button class="btn primary" type="submit">Save profile</button></div>
+   </form>
+  </div>
+  <div class="panel">
+   <h2>Submit your music</h2><p class="muted">Upload an audio file and optional cover artwork. Submissions are free.</p>
+   <form id="submissionForm" class="formgrid">
+    <div class="field"><label for="trackTitle">Track / project title</label><input id="trackTitle" required></div>
+    <div class="field"><label for="displayArtist">Artist name shown on release</label><input id="displayArtist" required></div>
+    <div class="field"><label for="genre">Genre</label><input id="genre" placeholder="Amapiano, Hip-hop, Maskandi..."></div>
+    <div class="field"><label for="releaseType">Release type</label><select id="releaseType"><option value="single">Single</option><option value="ep">EP</option><option value="album">Album</option></select></div>
+    <div class="field"><label for="releaseDate">Planned release date</label><input id="releaseDate" type="date"></div>
+    <div class="field"><label for="audioFile">Audio file (max 100 MB)</label><input id="audioFile" type="file" accept="audio/mpeg,audio/mp4,audio/wav,audio/x-wav,audio/flac,audio/aac,audio/ogg" required></div>
+    <div class="field full"><label for="coverFile">Cover artwork (optional)</label><input id="coverFile" type="file" accept="image/jpeg,image/png,image/webp"></div>
+    <div class="field full"><label class="row"><input id="agreement" type="checkbox" required style="width:auto"> I understand that distributable royalties are split 70% to the artist and 30% to World Wave, as detailed in the final artist agreement.</label></div>
+    <div class="field full"><button class="btn primary" id="submitMusic" type="submit">Upload and submit music</button><span class="note">Please only upload music you own or are authorised to distribute.</span></div>
+   </form>
+   <div id="submissionMessage" class="message hidden" role="status"></div>
+  </div>
+  <div class="panel"><div class="section-head"><h2>My submissions</h2><button class="btn" id="refreshBtn">Refresh</button></div><div id="mySubmissions" class="muted">Your submissions will appear here.</div></div>
+  <div class="panel"><h2>Royalty statements</h2><div id="myRoyalties" class="muted">No royalty statements recorded yet.</div></div>
+  <div class="panel"><h2>Request a payout</h2><form id="payoutForm" class="formgrid"><div class="field"><label for="payoutAmount">Amount (ZAR)</label><input id="payoutAmount" type="number" min="1" step="0.01" required></div><div class="field"><label for="payoutMethod">Payment method</label><select id="payoutMethod"><option>Bank transfer</option><option>PayPal</option></select></div><div class="field full"><label for="payoutDetails">Payment details</label><textarea id="payoutDetails" required placeholder="Provide the details needed to process your payout securely."></textarea></div><div class="field full"><button class="btn primary" type="submit">Send payout request</button></div></form><div id="payoutMessage" class="message hidden"></div></div>
+  <div id="adminPanel" class="panel admin-only hidden"><div class="eyebrow">Private administration</div><h2>Submission review</h2><p class="muted">Visible only to accounts granted the administrator role by the platform owner.</p><div id="adminSubmissions"></div></div>
+  <div class="row"><button class="btn" id="signOut">Sign out</button></div>
+ </div>
+</section>
+</main>
+<footer class="footer">© <span id="year"></span> World Wave Music Distribution & Submission. Artist registration and submissions are free. Distribution availability, stores, territories, timelines and final royalty terms are confirmed in the artist agreement.</footer>
+</div>
+<script>
+const SUPABASE_URL = 'https://dkhhpqabwnytjhmajpmy.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_KzLFZoquqmBbmUe-2Ima0Q_youKKlV0';
+const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+let mode = 'login', currentUser = null, isAdmin = false;
+const $ = id => document.getElementById(id);
+function showMessage(id,text,error=false){const el=$(id);el.textContent=text;el.classList.remove('hidden','error');if(error)el.classList.add('error')}
+function money(n){return new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR'}).format(Number(n||0))}
+function setMode(next){mode=next;$('loginTab').classList.toggle('active',mode==='login');$('registerTab').classList.toggle('active',mode==='register');$('nameField').classList.toggle('hidden',mode==='login');$('artistField').classList.toggle('hidden',mode==='login');$('authSubmit').textContent=mode==='login'?'Sign in':'Create free account';$('authHint').textContent=mode==='login'?'Use your registered email and password to sign in.':'Registration is free. Use an email address you can access.'}
+$('loginTab').onclick=()=>setMode('login');$('registerTab').onclick=()=>setMode('register');
+$('homeBtn').onclick=()=>$('home').scrollIntoView({behavior:'smooth'});$('accountBtn').onclick=()=>$('portal').scrollIntoView({behavior:'smooth'});$('authBtn').onclick=()=>$('authPanel').scrollIntoView({behavior:'smooth'});$('heroJoin').onclick=()=>{setMode('register');$('portal').scrollIntoView({behavior:'smooth'})};
+$('year').textContent=new Date().getFullYear();
+$('authForm').addEventListener('submit',async e=>{e.preventDefault();const email=$('email').value.trim(),password=$('password').value;const button=$('authSubmit');button.disabled=true;try{let result;if(mode==='register'){result=await client.auth.signUp({email,password,options:{data:{full_name:$('fullName').value.trim(),artist_name:$('artistName').value.trim()}}});if(result.error)throw result.error;showMessage('authMessage',result.data.session?'Account created. Welcome to World Wave!':'Account created. Check your email if confirmation is required, then sign in.');}else{result=await client.auth.signInWithPassword({email,password});if(result.error)throw result.error;showMessage('authMessage','Signed in successfully.');}if(result.data.session)await loadDashboard(result.data.session.user);}catch(err){showMessage('authMessage',err.message||'Unable to continue.',true)}finally{button.disabled=false}});
+async function loadDashboard(user){currentUser=user;isAdmin=user.app_metadata?.role==='admin';$('authPanel').classList.add('hidden');$('dashboard').classList.remove('hidden');$('signedIn').textContent='Signed in: '+(user.email||'artist');$('authBtn').textContent='Artist portal';$('adminPanel').classList.toggle('hidden',!isAdmin);await Promise.all([loadProfile(),loadSubmissions(),loadRoyalties()]);if(isAdmin)await loadAdminSubmissions()}
+async function loadProfile(){const {data,error}=await client.from('profiles').select('*').eq('id',currentUser.id).maybeSingle();if(error)throw error;if(data){$('profileFullName').value=data.full_name||'';$('profileArtistName').value=data.artist_name||'';$('profilePhone').value=data.phone||'';$('profileCountry').value=data.country||'South Africa';$('profileBio').value=data.bio||'';} }
+$('profileForm').onsubmit=async e=>{e.preventDefault();const payload={id:currentUser.id,full_name:$('profileFullName').value.trim(),artist_name:$('profileArtistName').value.trim(),phone:$('profilePhone').value.trim(),country:$('profileCountry').value.trim(),bio:$('profileBio').value.trim(),updated_at:new Date().toISOString()};const {error}=await client.from('profiles').upsert(payload);alert(error?error.message:'Artist profile saved.');};
+$('submissionForm').onsubmit=async e=>{e.preventDefault();const audio=$('audioFile').files[0],cover=$('coverFile').files[0];if(!audio)return; if(audio.size>100*1024*1024){showMessage('submissionMessage','Audio file exceeds the 100 MB limit.',true);return;}const btn=$('submitMusic');btn.disabled=true;try{const ext=(audio.name.split('.').pop()||'audio').toLowerCase();const base=currentUser.id+'/'+crypto.randomUUID();const audioPath=base+'.'+ext;let {error}=await client.storage.from('music-submissions').upload(audioPath,audio,{contentType:audio.type||'application/octet-stream',upsert:false});if(error)throw error;let coverPath=null;if(cover){const cext=(cover.name.split('.').pop()||'jpg').toLowerCase();coverPath=base+'-cover.'+cext;const uploaded=await client.storage.from('music-submissions').upload(coverPath,cover,{contentType:cover.type,upsert:false});if(uploaded.error)throw uploaded.error;}const row={artist_id:currentUser.id,track_title:$('trackTitle').value.trim(),artist_display_name:$('displayArtist').value.trim(),genre:$('genre').value.trim()||null,release_type:$('releaseType').value,release_date:$('releaseDate').value||null,audio_path:audioPath,cover_art_path:coverPath};const inserted=await client.from('music_submissions').insert(row);if(inserted.error)throw inserted.error;$('submissionForm').reset();showMessage('submissionMessage','Your music has been submitted successfully.');await loadSubmissions();}catch(err){showMessage('submissionMessage',err.message||'Upload failed. Please try again.',true)}finally{btn.disabled=false}};
+async function loadSubmissions(){const {data,error}=await client.from('music_submissions').select('id,track_title,artist_display_name,genre,release_type,status,created_at,admin_notes').eq('artist_id',currentUser.id).order('created_at',{ascending:false});if(error)throw error;$('submissionCount').textContent=data.length;$('mySubmissions').innerHTML=data.length?data.map(s=>'<div class="track"><div class="track-top"><strong>'+escapeHtml(s.track_title)+'</strong><span class="pill '+s.status+'">'+escapeHtml(s.status.replace('_',' '))+'</span></div><div class="note">'+escapeHtml(s.artist_display_name)+' · '+escapeHtml(s.release_type)+' · '+new Date(s.created_at).toLocaleDateString('en-ZA')+'</div>'+(s.admin_notes?'<p class="note">Review note: '+escapeHtml(s.admin_notes)+'</p>':'')+'</div>').join(''):'No music submitted yet.'}
+async function loadRoyalties(){const {data,error}=await client.from('royalty_statements').select('*').eq('artist_id',currentUser.id).order('reporting_period_end',{ascending:false});if(error)throw error;const total=data.reduce((sum,r)=>sum+Number(r.artist_share),0);$('royaltyTotal').textContent=money(total);$('myRoyalties').innerHTML=data.length?data.map(r=>'<div class="track"><strong>'+money(r.artist_share)+'</strong><div class="note">'+r.reporting_period_start+' to '+r.reporting_period_end+' · Gross '+money(r.gross_royalties)+' · World Wave '+money(r.platform_share)+'</div></div>').join(''):'No royalty statements recorded yet.'}
+$('payoutForm').onsubmit=async e=>{e.preventDefault();const row={artist_id:currentUser.id,amount:Number($('payoutAmount').value),payment_method:$('payoutMethod').value,payment_details:$('payoutDetails').value.trim()};const {error}=await client.from('payout_requests').insert(row);showMessage('payoutMessage',error?error.message:'Payout request sent for review.',!!error);if(!error)e.target.reset()};
+async function loadAdminSubmissions(){const {data,error}=await client.from('music_submissions').select('*').order('created_at',{ascending:false});if(error){$('adminSubmissions').textContent=error.message;return;}$('adminSubmissions').innerHTML=data.map(s=>'<div class="track"><strong>'+escapeHtml(s.track_title)+'</strong><div class="note">'+escapeHtml(s.artist_display_name)+' · '+escapeHtml(s.genre||'Genre not set')+'</div><div class="formgrid"><div class="field"><label>Status</label><select id="status-'+s.id+'">'+['submitted','under_review','approved','rejected','distributed'].map(x=>'<option '+(x===s.status?'selected':'')+'>'+x+'</option>').join('')+'</select></div><div class="field"><label>Admin note</label><input id="note-'+s.id+'" value="'+escapeAttr(s.admin_notes||'')+'"></div></div><button class="btn primary" onclick="updateSubmission(\''+s.id+'\')">Save review</button></div>').join('')||'No submissions yet.'}
+window.updateSubmission=async id=>{const {error}=await client.from('music_submissions').update({status:$('status-'+id).value,admin_notes:$('note-'+id).value,updated_at:new Date().toISOString()}).eq('id',id);alert(error?error.message:'Review updated.');if(!error){await loadAdminSubmissions();await loadSubmissions()}};
+function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function escapeAttr(s){return escapeHtml(s)}
+$('refreshBtn').onclick=()=>loadSubmissions();$('signOut').onclick=async()=>{await client.auth.signOut();currentUser=null;$('dashboard').classList.add('hidden');$('authPanel').classList.remove('hidden');$('signedIn').textContent='Signed out.';$('authBtn').textContent='Sign in / Register'};
+client.auth.getSession().then(({data})=>{if(data.session)loadDashboard(data.session.user).catch(err=>console.error(err))});
+client.auth.onAuthStateChange((_event,session)=>{if(session&&(!currentUser||currentUser.id!==session.user.id))loadDashboard(session.user).catch(err=>console.error(err))});
+</script>
+</body>
+</html>
