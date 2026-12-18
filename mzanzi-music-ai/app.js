@@ -1,0 +1,267 @@
+(() => {
+ const $=id=>document.getElementById(id);
+ const cfg=window.WW_CONFIG||{};
+ const supabase=window.supabase?.createClient(cfg.supabaseUrl,cfg.supabaseKey);
+ const prompt=$("prompt"),toast=$("toast");
+ let user=null,authMode="signup",entitlement=null;
+ const say=message=>{toast.textContent=message;toast.classList.add("show");clearTimeout(say.timer);say.timer=setTimeout(()=>toast.classList.remove("show"),5000)};
+ $("year").textContent=new Date().getFullYear();
+ const pairs=[["genre","sumGenre"],["language","sumLanguage"],["voice","sumVocals"],["mood","sumMood"],["length","sumLength"]];
+ pairs.forEach(([input,out])=>$(input).addEventListener("change",()=>$(out).textContent=$(input).value));
+ prompt.addEventListener("input",()=> $("charCount").textContent=prompt.value.length+" / 1800");
+ $("samplePrompt").addEventListener("click",()=>{prompt.value="A festive Sepedi and English Lekompo song about coming from Zebediela, celebrating life and success with friends. Catchy melodic hook, energetic log drums, warm bass, bright synths, confident relaxed male vocals, a memorable chorus and a big dance outro."; $("genre").value="Lekompo";$("language").value="Mixed South African languages";$("voice").value="Male vocals";$("mood").value="Festive and energetic";$("tempo").value="Dance (113–125 BPM)";prompt.dispatchEvent(new Event("input"));pairs.forEach(([a,b])=>$(b).textContent=$(a).value);say("Example song idea loaded. Make it your own.");});
+ $("instrumental").addEventListener("change",e=>{if(e.target.checked)$("writeLyrics").checked=false;});
+ $("writeLyrics").addEventListener("change",e=>{if(e.target.checked)$("instrumental").checked=false;});
+ function openAuth(mode){authMode=mode;$("authOverlay").classList.remove("hidden");$("authTitle").textContent=mode==="signup"?"Create your artist account":"Welcome back";$("authSubmit").textContent=mode==="signup"?"Create free account":"Log in";$("artistName").classList.toggle("hidden",mode!=="signup");$("artistName").required=mode==="signup";$("authPassword").autocomplete=mode==="signup"?"new-password":"current-password";$("authHelp").textContent=mode==="signup"?"Register free. Your seven-day trial begins on the official platform launch date.":"Log in to check your free credits and saved songs.";}
+ function closeAuth(){$("authOverlay").classList.add("hidden");}
+ $("accountBtn").addEventListener("click",()=>user? $("artistAccount").scrollIntoView({behavior:"smooth"}):openAuth("signup"));
+ $("authClose").addEventListener("click",closeAuth);
+ $("switchAuth").addEventListener("click",()=>openAuth(authMode==="signup"?"login":"signup"));
+ $("authForm").addEventListener("submit",async e=>{
+  e.preventDefault();if(!supabase)return say("Account service is not configured yet.");
+  const email=$("authEmail").value.trim(),password=$("authPassword").value;
+  $("authSubmit").disabled=true;
+  try{
+   if(authMode==="signup"){
+    const stage=$("artistName").value.trim();if(!stage)throw new Error("Enter your artist or stage name.");
+    const {data,error}=await supabase.auth.signUp({email,password,options:{data:{stage_name:stage,app_name:"Mzanzi Music AI"}}});if(error)throw error;
+    closeAuth();
+    if(data.session){user=data.user;await showAccount();}
+    else say("Registration created. Check your email to confirm your account, then log in.");
+   }else{
+    const {data,error}=await supabase.auth.signInWithPassword({email,password});if(error)throw error;user=data.user;closeAuth();await showAccount();say("Welcome back to your studio.");
+   }
+  }catch(err){say(err.message||"Could not complete registration.");}
+  finally{$("authSubmit").disabled=false;}
+ });
+ $("signOutBtn").addEventListener("click",async()=>{if(!supabase)return;const {error}=await supabase.auth.signOut();if(error)return say(error.message);user=null;$("artistAccount").classList.add("hidden");$("accountBtn").textContent="Artist login / Register";say("You have signed out.");});
+ async function showAccount(){
+  $("artistAccount").classList.remove("hidden");$("artistWelcome").textContent="Welcome, "+(user.user_metadata?.stage_name||"Artist");$("artistEmail").textContent=user.email||"";$("accountBtn").textContent="My studio";$("artistAccount").scrollIntoView({behavior:"smooth"});
+  const {data,error}=await supabase.rpc("mzanzi_get_entitlement");if(error){$("trialMessage").textContent="Your account is ready, but the credit service needs attention: "+error.message;return;}
+  entitlement=data;
+  $("planStatus").textContent=({prelaunch:"Registered · launch pending",trial:"7-day launch trial", "monthly-free":"Free monthly plan"})[data.phase]||data.phase;
+  $("creditsLeft").textContent=data.credits_remaining+" / "+data.credits_limit;
+  $("downloadStatus").textContent=data.can_download?"Enabled during trial / paid plan":"Locked until subscription";
+  if(data.phase==="prelaunch")$("trialMessage").textContent="Your account is registered. The official launch date has not been set yet. Your 7-day trial and 10 free song credits will begin for everyone on launch day.";
+  else if(data.phase==="trial")$("trialMessage").textContent="Launch trial is active. You have "+data.credits_remaining+" of 10 free song credits remaining. MP3 downloads are enabled during this seven-day period.";
+  else $("trialMessage").textContent="Your launch trial has ended. You receive 2 free song generations per calendar month. You can listen online; downloads require an active paid subscription.";
+  const {data:songs,error:songError}=await supabase.from("mzanzi_song_jobs").select("id,prompt,genre,language,status,created_at,audio_path").order("created_at",{ascending:false}).limit(30);
+  if(songError){$("mySongs").textContent="Your songs will appear here once generation is activated.";return;}
+  if(!songs?.length){$("mySongs").textContent="No songs yet. Your generated tracks will appear here once the music engine is connected.";return;}
+  $("mySongs").innerHTML=songs.map(s=>'<div class="song-row"><b>'+escapeHtml(s.prompt.slice(0,90))+'</b><span>'+escapeHtml(s.genre)+' · '+escapeHtml(s.status)+'</span></div>').join("");
+ }
+ function escapeHtml(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+ $("upgradeBtn").addEventListener("click",()=>say("Paid subscriptions will be activated after we connect a payment provider. No payment is being collected yet."));
+ $("composer").addEventListener("submit",e=>{
+  e.preventDefault();const idea=prompt.value.trim();if(!idea)return say("Please describe your song.");
+  if(!user){openAuth("signup");return say("Register or log in first to use your artist credits.");}
+  say("Your song brief is ready, but the authorised AI music engine is not connected yet. No credit has been used. We will activate generation only after the provider is approved and securely connected.");
+ });
+ if(supabase){supabase.auth.getSession().then(({data})=>{if(data.session){user=data.session.user;showAccount();}});supabase.auth.onAuthStateChange((_event,session)=>{if(session){user=session.user;}else if(user){user=null;$("artistAccount").classList.add("hidden");$("accountBtn").textContent="Artist login / Register";}});}
+
+ // Browser-based multitrack recording beta: each take is stored locally in memory.
+ const studioTracks=[];
+ let recorder=null,recordChunks=[],recordingStream=null;
+ const status=$("studioStatus"),trackList=$("studioTracks");
+ function renderTracks(){
+  if(!studioTracks.length){trackList.innerHTML='<div class="empty-library">Your recorded vocals, backing tracks and imported beats will appear here.</div>';return;}
+  trackList.innerHTML=studioTracks.map((t,i)=>'<div class="daw-track"><div class="daw-track-head"><b>'+escapeHtml(t.name)+'</b><span>TRACK '+(i+1)+'</span></div><audio controls preload="metadata" src="'+t.url+'"></audio><div class="daw-track-actions"><button type="button" data-play="'+i+'">Play</button><button type="button" data-download="'+i+'">Download</button><button type="button" data-remove="'+i+'">Remove</button></div></div>').join("");
+ }
+ function addAudio(name,blob){const url=URL.createObjectURL(blob);studioTracks.push({name,blob,url});renderTracks();if(typeof scheduleProjectSave==="function")scheduleProjectSave();}
+ $("recordTrack").addEventListener("click",async()=>{
+  if(recorder?.state==="recording"){recorder.stop();$("recordTrack").textContent="● Record track";$("recordTrack").classList.remove("recording");return;}
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return status.textContent="This browser does not support microphone recording. Try a current Chrome browser over HTTPS.";
+  try{
+   recordingStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+   recorder=new MediaRecorder(recordingStream);recordChunks=[];
+   recorder.ondataavailable=e=>{if(e.data.size)recordChunks.push(e.data);};
+   recorder.onstop=()=>{const blob=new Blob(recordChunks,{type:recorder.mimeType||"audio/webm"});if(blob.size)addAudio($("trackName").value.trim()||"Vocal take",blob);recordingStream?.getTracks().forEach(t=>t.stop());recordingStream=null;status.textContent="Recording saved in this browser session. Add another track for backing vocals or harmonies.";};
+   recorder.start();$("recordTrack").textContent="■ Stop recording";$("recordTrack").classList.add("recording");status.textContent="Recording… sing your part. Press Stop recording when finished.";
+  }catch(err){status.textContent=err.name==="NotAllowedError"?"Microphone permission was denied. Allow microphone access in your browser settings.":"Could not start microphone: "+err.message;}
+ });
+ $("importTrack").addEventListener("change",e=>{Array.from(e.target.files||[]).forEach(file=>addAudio(file.name.replace(/\.[^.]+$/,""),file));status.textContent="Imported "+(e.target.files?.length||0)+" audio file(s).";e.target.value="";});
+ trackList.addEventListener("click",e=>{
+  const p=e.target.closest("[data-play]"),d=e.target.closest("[data-download]"),r=e.target.closest("[data-remove]");
+  if(p){const audio=trackList.children[Number(p.dataset.play)]?.querySelector("audio");audio?.play();return;}
+  if(d){const t=studioTracks[Number(d.dataset.download)];if(t){const a=document.createElement("a");a.href=t.url;a.download=t.name.replace(/[^a-z0-9-_]+/gi,"-")+".webm";a.click();}return;}
+  if(r){const i=Number(r.dataset.remove);URL.revokeObjectURL(studioTracks[i].url);studioTracks.splice(i,1);renderTracks();scheduleProjectSave();}
+ });
+ $("playAll").addEventListener("click",()=>{const audios=Array.from(trackList.querySelectorAll("audio"));audios.forEach(a=>{a.currentTime=0;a.play().catch(()=>{});});});
+ $("stopAll").addEventListener("click",()=>trackList.querySelectorAll("audio").forEach(a=>{a.pause();a.currentTime=0;}));
+ $("aiBeatBtn").addEventListener("click",()=>say("AI beat generation will be enabled after we secure an API agreement that permits a multi-user music studio. No charge or credit has been used."));
+
+
+ // Voice-first beat builder. Original vocal is held separately from instrumental tracks.
+ let leadVocalBlob=null, leadVocalUrl=null, leadVocalRecorder=null, leadVocalStream=null, leadVocalChunks=[];
+ const voiceStatus=$("voiceFirstStatus"), voicePreview=$("voicePreview"), voiceAudio=$("voicePreviewAudio");
+ function setLeadVocal(name,blob){
+  if(leadVocalUrl)URL.revokeObjectURL(leadVocalUrl);
+  leadVocalBlob=blob;leadVocalUrl=URL.createObjectURL(blob);voiceAudio.src=leadVocalUrl;
+  $("voiceFileName").textContent=name+" · "+(blob.type||"audio file");
+  voicePreview.classList.remove("hidden");$("generateVoiceBeat").disabled=false;
+  voiceStatus.textContent="Lead vocal loaded. Listen to it, choose your instrumental style, then prepare your beat request.";
+ }
+ $("uploadLeadVocal").addEventListener("change",e=>{
+  const file=e.target.files?.[0];if(!file)return;
+  if(!file.type.startsWith("audio/")){voiceStatus.textContent="Please choose an audio file.";return;}
+  setLeadVocal(file.name.replace(/\\.[^.]+$/,""),file);e.target.value="";
+ });
+ $("recordLeadVocal").addEventListener("click",async()=>{
+  if(leadVocalRecorder?.state==="recording"){leadVocalRecorder.stop();$("recordLeadVocal").textContent="● Record lead vocal";$("recordLeadVocal").classList.remove("recording");return;}
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){voiceStatus.textContent="Microphone recording is not supported in this browser. Please upload a vocal recording instead.";return;}
+  try{
+   leadVocalStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+   leadVocalRecorder=new MediaRecorder(leadVocalStream);leadVocalChunks=[];
+   leadVocalRecorder.ondataavailable=ev=>{if(ev.data.size)leadVocalChunks.push(ev.data);};
+   leadVocalRecorder.onstop=()=>{
+    const blob=new Blob(leadVocalChunks,{type:leadVocalRecorder.mimeType||"audio/webm"});
+    if(blob.size){const name=$("voiceTrackName").value.trim()||"Lead vocal";setLeadVocal(name,blob);addAudio(name,blob);}
+    leadVocalStream?.getTracks().forEach(t=>t.stop());leadVocalStream=null;
+    voiceStatus.textContent="Your lead vocal has been recorded and added to the multitrack session. You can now choose the backing style.";
+   };
+   leadVocalRecorder.start();$("recordLeadVocal").textContent="■ Stop recording";$("recordLeadVocal").classList.add("recording");voiceStatus.textContent="Recording your lead vocal… sing your part, then press Stop recording.";
+  }catch(err){voiceStatus.textContent=err.name==="NotAllowedError"?"Microphone permission was denied. Allow microphone access or upload a vocal file.":"Could not start recording: "+err.message;}
+ });
+ $("removeLeadVocal").addEventListener("click",()=>{
+  if(leadVocalRecorder?.state==="recording")leadVocalRecorder.stop();
+  if(leadVocalUrl)URL.revokeObjectURL(leadVocalUrl);
+  leadVocalBlob=null;leadVocalUrl=null;voiceAudio.removeAttribute("src");voicePreview.classList.add("hidden");$("generateVoiceBeat").disabled=true;
+  voiceStatus.textContent="Lead vocal removed. Record or upload a vocal to continue.";
+ });
+ $("generateVoiceBeat").addEventListener("click",async()=>{
+  if(!leadVocalBlob){voiceStatus.textContent="Record or upload your lead vocal first.";return;}
+  const fileName=$("voiceFileName").textContent.split(" · ")[0]||"lead-vocal";
+  const supported=/audio\/(mpeg|mp3|mp4|x-m4a|m4a)/i.test(leadVocalBlob.type||"");
+  if(!supported){voiceStatus.textContent="Mureka currently accepts MP3 or M4A. Your browser recording is WebM; convert it to MP3/M4A and upload that file to generate a beat.";return;}
+  if(leadVocalBlob.size>10*1024*1024){voiceStatus.textContent="Your vocal is larger than Mureka's 10 MB upload limit. Please use a smaller MP3 or M4A file.";return;}
+  if(!supabase||!user){openAuth("login");return say("Log in before generating a beat.");}
+  const sections=[["Intro",$("sectionIntro").value],["Verse 1",$("sectionVerse1").value],["Pre-chorus",$("sectionPre").value],["Chorus",$("sectionChorus").value],["Verse 2",$("sectionVerse2").value],["Bridge",$("sectionBridge").value],["Final chorus",$("sectionFinalChorus").value],["Outro",$("sectionOutro").value]].filter(x=>x[1].trim()).map(x=>x[0]+": "+x[1].trim().slice(0,150));
+  const transitions=[["Verse to pre-chorus",$("transitionVersePre").value],["Pre-chorus to chorus",$("transitionPreChorus").value],["Chorus to verse 2",$("transitionChorusVerse").value],["Bridge to final chorus",$("transitionBridgeFinal").value]].filter(x=>x[1].trim()).map(x=>x[0]+": "+x[1].trim());
+  const promptText=[$("beatGenre").value,$("beatMood").value,$("beatTempo").value,$("beatLanguage").value,$("beatInstruments").value,$("beatInstructions").value,...sections,...transitions,"Generate instrumental accompaniment only. Keep the artist's uploaded lead vocal separate and unchanged."].filter(Boolean).join(". ").slice(0,1024);
+  const form=new FormData();form.append("action","generate");form.append("file",leadVocalBlob,fileName+( /audio\/(mp4|x-m4a|m4a)/i.test(leadVocalBlob.type||"")?".m4a":".mp3"));form.append("prompt",promptText);
+  const btn=$("generateVoiceBeat"),results=$("murekaResults");btn.disabled=true;btn.textContent="Generating instrumental…";results.classList.remove("hidden");results.textContent="Uploading your vocal securely and submitting the accompaniment request…";
+  try{
+   const {data,error}=await supabase.functions.invoke("mureka-voice-beat",{body:form});if(error)throw error;if(data?.error)throw new Error(data.error);
+   const taskId=data?.id||data?.task_id;if(!taskId)throw new Error("The provider did not return a generation task ID.");
+   results.textContent="Beat generation started. Task: "+taskId+". Checking progress…";
+   let result=null;
+   for(let attempt=0;attempt<90;attempt++){
+    await new Promise(resolve=>setTimeout(resolve,5000));
+    const poll=await supabase.functions.invoke("mureka-voice-beat",{body:{action:"status",task_id:taskId}});
+    if(poll.error)throw poll.error;if(poll.data?.error)throw new Error(poll.data.error);result=poll.data;
+    const state=String(result?.status||"").toLowerCase();results.textContent="Provider status: "+(state||"processing")+" · checking every 5 seconds";
+    if(state==="succeeded")break;
+    if(["failed","timeouted","cancelled"].includes(state))throw new Error(result.failed_reason||"The provider could not generate this instrumental.");
+   }
+   if(String(result?.status||"").toLowerCase()!=="succeeded")throw new Error("Generation is taking longer than expected. Task ID: "+taskId);
+   const choice=Array.isArray(result.choices)?result.choices[0]:result.choices;
+   const audioUrl=choice?.audio_url||choice?.url||choice?.audio?.url||choice?.track_url;
+   if(!audioUrl)throw new Error("The provider completed the task but returned no recognised audio URL. Task ID: "+taskId);
+   results.innerHTML="<p><b>Your instrumental is ready.</b></p><audio controls src=\""+escapeHtml(audioUrl)+"\"></audio><p><a href=\""+escapeHtml(audioUrl)+"\" target=\"_blank\" rel=\"noopener\">Open / download generated instrumental</a></p>";
+   try{const response=await fetch(audioUrl);if(response.ok){const blob=await response.blob();if(blob.size)addAudio("Mureka instrumental — "+$("beatGenre").value,blob);}}catch(_){}
+   voiceStatus.textContent="Mureka generated an instrumental accompaniment. Your original vocal remains a separate track.";
+   say("Your instrumental is ready. Your original vocal has not been replaced.");
+  }catch(err){results.textContent="Generation could not complete: "+(err.message||"Unknown error");voiceStatus.textContent="Check the message below. No Mzanzi platform credit was deducted.";}
+  finally{btn.disabled=false;btn.textContent="Generate instrumental around my voice ✦";}
+ });;
+
+
+ // Manual vocal mastering, beat version comparison and project persistence/export.
+ const masterIds=["masterGain","masterBass","masterTreble","masterComp","masterReverb"];
+ const masterDefaults={gain:0,bass:0,treble:0,comp:25,reverb:0};
+ let masterCtx=null, masterSource=null, masterNodes=null;
+ function masterSettings(){return {gain:Number($("masterGain").value),bass:Number($("masterBass").value),treble:Number($("masterTreble").value),comp:Number($("masterComp").value),reverb:Number($("masterReverb").value)};}
+ function updateMasterLabels(){
+  const s=masterSettings();$("gainValue").textContent=s.gain+" dB";$("bassValue").textContent=s.bass+" dB";$("trebleValue").textContent=s.treble+" dB";$("compValue").textContent=s.comp+"%";$("reverbValue").textContent=s.reverb+"%";
+  if(masterNodes){masterNodes.gain.gain.value=Math.pow(10,s.gain/20);masterNodes.bass.gain.value=s.bass;masterNodes.treble.gain.value=s.treble;masterNodes.comp.threshold.value=-8-(s.comp*.28);masterNodes.comp.ratio.value=1+(s.comp/100)*7;masterNodes.wet.gain.value=s.reverb/100*.55;masterNodes.dry.gain.value=1-(s.reverb/100*.18);}
+ }
+ function initMasterChain(){
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC||!voiceAudio.src)return false;
+  if(masterSource)return true;
+  masterCtx=new AC();masterSource=masterCtx.createMediaElementSource(voiceAudio);
+  const gain=masterCtx.createGain(),bass=masterCtx.createBiquadFilter(),treble=masterCtx.createBiquadFilter(),comp=masterCtx.createDynamicsCompressor(),dry=masterCtx.createGain(),wet=masterCtx.createGain(),conv=masterCtx.createConvolver();
+  bass.type="lowshelf";bass.frequency.value=160;treble.type="highshelf";treble.frequency.value=6500;comp.attack.value=.008;comp.release.value=.18;
+  const impulse=masterCtx.createBuffer(2,Math.floor(masterCtx.sampleRate*1.4),masterCtx.sampleRate);
+  for(let ch=0;ch<2;ch++){const data=impulse.getChannelData(ch);for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*Math.pow(1-i/data.length,3);}
+  conv.buffer=impulse;
+  masterSource.connect(gain);gain.connect(bass);bass.connect(treble);treble.connect(comp);comp.connect(dry);dry.connect(masterCtx.destination);comp.connect(conv);conv.connect(wet);wet.connect(masterCtx.destination);
+  masterNodes={gain,bass,treble,comp,dry,wet};updateMasterLabels();return true;
+ }
+ masterIds.forEach(id=>$(id).addEventListener("input",()=>{updateMasterLabels();scheduleProjectSave();}));
+ $("resetMaster").addEventListener("click",()=>{Object.entries(masterDefaults).forEach(([k,v])=>{const map={gain:"masterGain",bass:"masterBass",treble:"masterTreble",comp:"masterComp",reverb:"masterReverb"};$(map[k]).value=v;});updateMasterLabels();scheduleProjectSave();});
+ voiceAudio.addEventListener("play",()=>{if(initMasterChain())masterCtx.resume();});
+ function makeWav(buffer){
+  const channels=buffer.numberOfChannels,length=buffer.length*channels*2+44,bytes=new ArrayBuffer(length),view=new DataView(bytes);let offset=0;
+  const write=(s)=>{for(let i=0;i<s.length;i++)view.setUint8(offset++,s.charCodeAt(i));};
+  write("RIFF");view.setUint32(offset,36+buffer.length*channels*2,true);offset+=4;write("WAVE");write("fmt ");view.setUint32(offset,16,true);offset+=4;view.setUint16(offset,1,true);offset+=2;view.setUint16(offset,channels,true);offset+=2;view.setUint32(offset,buffer.sampleRate,true);offset+=4;view.setUint32(offset,buffer.sampleRate*channels*2,true);offset+=4;view.setUint16(offset,channels*2,true);offset+=2;view.setUint16(offset,16,true);offset+=2;write("data");view.setUint32(offset,buffer.length*channels*2,true);offset+=4;
+  const data=Array.from({length:channels},(_,c)=>buffer.getChannelData(c));
+  for(let i=0;i<buffer.length;i++)for(let c=0;c<channels;c++){let x=Math.max(-1,Math.min(1,data[c][i]));view.setInt16(offset,x<0?x*32768:x*32767,true);offset+=2;}
+  return new Blob([bytes],{type:"audio/wav"});
+ }
+ $("exportMasteredVocal").addEventListener("click",async()=>{
+  if(!leadVocalBlob)return say("Record or upload your lead vocal first.");
+  const button=$("exportMasteredVocal");button.disabled=true;button.textContent="Processing vocal…";
+  try{
+   const AC=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!AC)throw new Error("Offline audio processing is not supported by this browser.");
+   const decoded=await new AudioContext().decodeAudioData(await leadVocalBlob.arrayBuffer()),s=masterSettings(),offline=new AC(decoded.numberOfChannels,decoded.length,decoded.sampleRate);
+   const src=offline.createBufferSource();src.buffer=decoded;
+   const gain=offline.createGain(),bass=offline.createBiquadFilter(),treble=offline.createBiquadFilter(),comp=offline.createDynamicsCompressor();
+   gain.gain.value=Math.pow(10,s.gain/20);bass.type="lowshelf";bass.frequency.value=160;bass.gain.value=s.bass;treble.type="highshelf";treble.frequency.value=6500;treble.gain.value=s.treble;comp.threshold.value=-8-s.comp*.28;comp.ratio.value=1+s.comp/100*7;comp.attack.value=.008;comp.release.value=.18;
+   src.connect(gain);gain.connect(bass);bass.connect(treble);treble.connect(comp);comp.connect(offline.destination);
+   if(s.reverb>0){const conv=offline.createConvolver(),imp=offline.createBuffer(2,Math.floor(decoded.sampleRate*1.4),decoded.sampleRate);for(let c=0;c<2;c++){const d=imp.getChannelData(c);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);}conv.buffer=imp;const wet=offline.createGain();wet.gain.value=s.reverb/100*.55;comp.connect(conv);conv.connect(wet);wet.connect(offline.destination);}
+   src.start(0);const rendered=await offline.startRendering(),wav=makeWav(rendered),url=URL.createObjectURL(wav),a=document.createElement("a");a.href=url;a.download=(($("projectName").value||"mzanzi-project").replace(/[^a-z0-9-_]+/gi,"-"))+"-mastered-vocal.wav";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);say("Mastered vocal exported as WAV.");
+  }catch(err){say("Could not export mastered vocal: "+err.message);}
+  finally{button.disabled=false;button.textContent="Export mastered vocal";}
+ });
+ $("aiMasterVocal").addEventListener("click",()=>say("AI vocal mastering is planned, but no AI audio provider is connected. Manual mastering is available now; no upload or charge was made."));
+ // Alternate beat uploads are kept as versioned audio takes for auditioning.
+ let beatVersions=[];
+ function renderBeatVersions(){
+  const box=$("beatVersionList");if(!beatVersions.length){box.innerHTML='<p class="micro">No beat alternatives added yet. Import candidate instrumentals to compare them.</p>';return;}
+  box.innerHTML=beatVersions.map((b,i)=>'<div class="beat-version"><div><b>Beat version '+(i+1)+': '+escapeHtml(b.name)+'</b><audio controls preload="metadata" src="'+b.url+'"></audio></div><div class="beat-version-actions"><button type="button" data-beat-add="'+i+'">Add to session</button><button type="button" data-beat-remove="'+i+'">Remove</button></div></div>').join("");
+ }
+ $("addBeatVersion").addEventListener("change",e=>{Array.from(e.target.files||[]).forEach(f=>{if(f.type.startsWith("audio/"))beatVersions.push({name:f.name,blob:f,url:URL.createObjectURL(f)});});renderBeatVersions();scheduleProjectSave();e.target.value="";});
+ $("beatVersionList").addEventListener("click",e=>{const add=e.target.closest("[data-beat-add]");if(add){const b=beatVersions[Number(add.dataset.beatAdd)];if(b){addAudio("Beat version — "+b.name,b.blob);say("Beat version added to your multitrack session.");}return;}const b=e.target.closest("[data-beat-remove]");if(!b)return;const i=Number(b.dataset.beatRemove);URL.revokeObjectURL(beatVersions[i].url);beatVersions.splice(i,1);renderBeatVersions();scheduleProjectSave();});
+ $("requestBeatVariation").addEventListener("click",()=>say("You will be able to generate unlimited alternative beat previews after the audio-conditioned music engine is connected. You can already import and compare different beat versions here."));
+ // IndexedDB stores complete project blobs locally; export creates a portable .mzanzi JSON backup.
+ const DB_NAME="mzanzi-studio-projects",DB_STORE="projects";let saveTimer=null;
+ function openProjectDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,1);req.onupgradeneeded=()=>req.result.createObjectStore(DB_STORE,{keyPath:"id"});req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
+ async function persistProject(){
+  if(!window.indexedDB)return;$("projectStatus").textContent="Saving project on this device…";
+  try{const db=await openProjectDB(),project={id:"current",name:$("projectName").value,notes:$("projectNotes").value,updatedAt:new Date().toISOString(),master:masterSettings(),tracks:studioTracks.map(t=>({name:t.name,blob:t.blob})),beats:beatVersions.map(b=>({name:b.name,blob:b.blob})),leadName:$("voiceFileName").textContent,leadBlob:leadVocalBlob};
+   await new Promise((resolve,reject)=>{const tx=db.transaction(DB_STORE,"readwrite");tx.objectStore(DB_STORE).put(project);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();$("projectStatus").textContent="Project saved on this device · "+new Date().toLocaleString();
+  }catch(err){$("projectStatus").textContent="Could not save locally: "+err.message;}
+ }
+ function scheduleProjectSave(){clearTimeout(saveTimer);saveTimer=setTimeout(persistProject,700);}
+ async function restoreProject(){
+  if(!window.indexedDB)return;try{const db=await openProjectDB(),p=await new Promise((resolve,reject)=>{const r=db.transaction(DB_STORE).objectStore(DB_STORE).get("current");r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});db.close();if(!p)return;
+   $("projectName").value=p.name||"My Mzanzi Song Project";$("projectNotes").value=p.notes||"";
+   p.tracks?.forEach(t=>addAudio(t.name,t.blob));beatVersions=(p.beats||[]).map(b=>({name:b.name,blob:b.blob,url:URL.createObjectURL(b.blob)}));renderBeatVersions();
+   if(p.leadBlob){leadVocalBlob=p.leadBlob;leadVocalUrl=URL.createObjectURL(p.leadBlob);voiceAudio.src=leadVocalUrl;$("voiceFileName").textContent=p.leadName||"Lead vocal";voicePreview.classList.remove("hidden");$("generateVoiceBeat").disabled=false;}
+   const map={gain:"masterGain",bass:"masterBass",treble:"masterTreble",comp:"masterComp",reverb:"masterReverb"};Object.entries(p.master||{}).forEach(([k,v])=>{if(map[k])$(map[k]).value=v;});updateMasterLabels();$("projectStatus").textContent="Your last saved project has been restored on this device.";
+  }catch(err){$("projectStatus").textContent="Saved project could not be restored: "+err.message;}
+ }
+ async function blobToData(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(",")[1]);r.onerror=()=>reject(r.error);r.readAsDataURL(blob);});}
+ async function downloadProjectBackup(){
+  const project={format:"mzanzi-project",version:1,name:$("projectName").value,notes:$("projectNotes").value,createdAt:new Date().toISOString(),master:masterSettings(),tracks:[],beats:[],lead:null};
+  for(const t of studioTracks)project.tracks.push({name:t.name,type:t.blob.type,data:await blobToData(t.blob)});
+  for(const b of beatVersions)project.beats.push({name:b.name,type:b.blob.type,data:await blobToData(b.blob)});
+  if(leadVocalBlob)project.lead={name:$("voiceFileName").textContent,type:leadVocalBlob.type,data:await blobToData(leadVocalBlob)};
+  const blob=new Blob([JSON.stringify(project)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=(project.name||"mzanzi-project").replace(/[^a-z0-9-_]+/gi,"-")+".mzanzi";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ }
+ $("saveProject").addEventListener("click",persistProject);
+ $("downloadProject").addEventListener("click",async()=>{try{await downloadProjectBackup();$("projectStatus").textContent="Project backup downloaded. Keep this .mzanzi file safe."; }catch(err){say("Project export failed: "+err.message);}});
+ $("importProject").addEventListener("change",async e=>{const f=e.target.files?.[0];if(!f)return;try{
+  const p=JSON.parse(await f.text());if(p.format!=="mzanzi-project"||p.version!==1)throw new Error("This is not a supported Mzanzi project backup.");
+  studioTracks.forEach(t=>URL.revokeObjectURL(t.url));studioTracks.splice(0);beatVersions.forEach(b=>URL.revokeObjectURL(b.url));beatVersions=[];
+  $("projectName").value=p.name||"Imported Mzanzi Project";$("projectNotes").value=p.notes||"";
+  const toBlob=x=>{const bin=atob(x.data),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return new Blob([bytes],{type:x.type||"audio/webm"});};
+  (p.tracks||[]).forEach(t=>addAudio(t.name,toBlob(t)));beatVersions=(p.beats||[]).map(b=>({name:b.name,blob:toBlob(b),url:URL.createObjectURL(toBlob(b))}));renderBeatVersions();
+  if(leadVocalUrl)URL.revokeObjectURL(leadVocalUrl);leadVocalBlob=p.lead?toBlob(p.lead):null;leadVocalUrl=leadVocalBlob?URL.createObjectURL(leadVocalBlob):null;voiceAudio.src=leadVocalUrl||"";voicePreview.classList.toggle("hidden",!leadVocalBlob);$("generateVoiceBeat").disabled=!leadVocalBlob;if(leadVocalBlob)$("voiceFileName").textContent=p.lead.name;
+  const map={gain:"masterGain",bass:"masterBass",treble:"masterTreble",comp:"masterComp",reverb:"masterReverb"};Object.entries(p.master||{}).forEach(([k,v])=>{if(map[k])$(map[k]).value=v;});updateMasterLabels();await persistProject();$("projectStatus").textContent="Project backup opened successfully.";
+ }catch(err){say("Could not open project: "+err.message);}finally{e.target.value="";}});
+ $("projectName").addEventListener("input",scheduleProjectSave);$("projectNotes").addEventListener("input",scheduleProjectSave);
+ // Restore the last locally saved session when the studio opens.
+ restoreProject();
+
+})();
