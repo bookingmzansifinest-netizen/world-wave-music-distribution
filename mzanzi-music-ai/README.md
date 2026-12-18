@@ -46,7 +46,7 @@ supabase functions deploy mureka-voice-beat
 ```
 Do not commit the key or paste it into `config.js`. Configure it only as the Supabase Edge Function secret. The function expects the existing Supabase project environment variables `SUPABASE_URL` and `SUPABASE_ANON_KEY`.
 
-The current browser recording format on Chrome/Android is WebM, while the Mureka upload endpoint accepts MP3 or M4A. Until browser-side conversion is added, artists must upload an MP3/M4A vocal to generate a backing track. Upload limit: 10 MB.
+Chrome/Android lead-vocal recordings are converted to MP3 in the browser before upload. Artists can also upload MP3/M4A directly. Upload limit: 10 MB.
 
 Mureka API references:
 - File upload: https://platform.mureka.ai/docs/api/operations/post-v1-files-upload.html
