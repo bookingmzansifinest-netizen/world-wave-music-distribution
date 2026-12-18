@@ -70,7 +70,7 @@
   if(!studioTracks.length){trackList.innerHTML='<div class="empty-library">Your recorded vocals, backing tracks and imported beats will appear here.</div>';return;}
   trackList.innerHTML=studioTracks.map((t,i)=>'<div class="daw-track"><div class="daw-track-head"><b>'+escapeHtml(t.name)+'</b><span>TRACK '+(i+1)+'</span></div><audio controls preload="metadata" src="'+t.url+'"></audio><div class="daw-track-actions"><button type="button" data-play="'+i+'">Play</button><button type="button" data-download="'+i+'">Download</button><button type="button" data-remove="'+i+'">Remove</button></div></div>').join("");
  }
- function addAudio(name,blob){const url=URL.createObjectURL(blob);studioTracks.push({name,blob,url});renderTracks();if(typeof scheduleProjectSave==="function")scheduleProjectSave();}
+ function addAudio(name,blob,meta={}){const url=URL.createObjectURL(blob);studioTracks.push({name,blob,url,...meta});renderTracks();if(typeof scheduleProjectSave==="function")scheduleProjectSave();}
  $("recordTrack").addEventListener("click",async()=>{
   if(recorder?.state==="recording"){recorder.stop();$("recordTrack").textContent="● Record track";$("recordTrack").classList.remove("recording");return;}
   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return status.textContent="This browser does not support microphone recording. Try a current Chrome browser over HTTPS.";
@@ -83,10 +83,10 @@
   }catch(err){status.textContent=err.name==="NotAllowedError"?"Microphone permission was denied. Allow microphone access in your browser settings.":"Could not start microphone: "+err.message;}
  });
  $("importTrack").addEventListener("change",e=>{Array.from(e.target.files||[]).forEach(file=>addAudio(file.name.replace(/\.[^.]+$/,""),file));status.textContent="Imported "+(e.target.files?.length||0)+" audio file(s).";e.target.value="";});
- trackList.addEventListener("click",e=>{
+ trackList.addEventListener("click",async e=>{
   const p=e.target.closest("[data-play]"),d=e.target.closest("[data-download]"),r=e.target.closest("[data-remove]");
   if(p){const audio=trackList.children[Number(p.dataset.play)]?.querySelector("audio");audio?.play();return;}
-  if(d){const t=studioTracks[Number(d.dataset.download)];if(t){const a=document.createElement("a");a.href=t.url;const ext=t.blob.type==="audio/mpeg"?"mp3":t.blob.type==="audio/mp4"||t.blob.type==="audio/x-m4a"?"m4a":t.blob.type==="audio/wav"?"wav":t.blob.type==="audio/ogg"?"ogg":"webm";a.download=t.name.replace(/[^a-z0-9-_]+/gi,"-")+"."+ext;a.click();}return;}
+  if(d){const t=studioTracks[Number(d.dataset.download)];if(t){if(t.generated){if(!user||!supabase)return say("Log in to download this generated song.");const {error}=await supabase.rpc("mzanzi_consume_download");if(error)return say(error.message||"Your download allowance could not be checked.");}const a=document.createElement("a");a.href=t.url;const ext=t.blob.type==="audio/mpeg"?"mp3":t.blob.type==="audio/mp4"||t.blob.type==="audio/x-m4a"?"m4a":t.blob.type==="audio/wav"?"wav":t.blob.type==="audio/ogg"?"ogg":"webm";a.download=t.name.replace(/[^a-z0-9-_]+/gi,"-")+"."+ext;a.click();if(t.generated)showAccount();}return;}
   if(r){const i=Number(r.dataset.remove);URL.revokeObjectURL(studioTracks[i].url);studioTracks.splice(i,1);renderTracks();scheduleProjectSave();}
  });
  $("playAll").addEventListener("click",()=>{const audios=Array.from(trackList.querySelectorAll("audio"));audios.forEach(a=>{a.currentTime=0;a.play().catch(()=>{});});});
@@ -163,18 +163,46 @@
   leadVocalBlob=null;leadVocalUrl=null;voiceAudio.removeAttribute("src");voicePreview.classList.add("hidden");$("generateVoiceBeat").disabled=true;
   voiceStatus.textContent="Lead vocal removed. Record or upload a vocal to continue.";
  });
- $("generateVoiceBeat").addEventListener("click",()=>{
+ $("generateVoiceBeat").addEventListener("click",async()=>{
   if(!leadVocalBlob){voiceStatus.textContent="Record or upload your lead vocal first.";return;}
-  const sections=[["Intro",$("sectionIntro").value],["Verse 1",$("sectionVerse1").value],["Pre-chorus",$("sectionPre").value],["Chorus",$("sectionChorus").value],["Verse 2",$("sectionVerse2").value],["Bridge",$("sectionBridge").value],["Final chorus",$("sectionFinalChorus").value],["Outro",$("sectionOutro").value]].filter(x=>x[1].trim()).map(x=>x[0]+": "+x[1].trim());
-  const transitions=[["Verse to pre-chorus",$("transitionVersePre").value],["Pre-chorus to chorus",$("transitionPreChorus").value],["Chorus to verse 2",$("transitionChorusVerse").value],["Bridge to final chorus",$("transitionBridgeFinal").value]].filter(x=>x[1].trim()).map(x=>x[0]+": "+x[1].trim());
-  const brief=["MZANZI MUSIC AI — INSTRUMENTAL PRODUCTION BRIEF","Lead vocal: "+$("voiceFileName").textContent,"Genre: "+$("beatGenre").value,"Mood: "+$("beatMood").value,"Tempo: "+$("beatTempo").value,"Language: "+$("beatLanguage").value,"Instruments: "+$("beatInstruments").value,"Production direction: "+$("beatInstructions").value,...sections,...transitions,"IMPORTANT: Keep the artist's original vocal separate and unchanged. Create instrumental accompaniment only."].filter(Boolean).join("\n\n");
-  const blob=new Blob([brief],{type:"text/plain;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
-  a.href=url;a.download="mzanzi-production-brief.txt";a.click();URL.revokeObjectURL(url);
-  $("beatBriefResults").classList.remove("hidden");
-  $("beatBriefResults").textContent="Your production brief has been prepared and downloaded. Your vocal remains in the studio as a separate track. AI beat generation is not active yet.";
-  voiceStatus.textContent="Production brief saved. Continue arranging, mastering and backing up your project.";
-  say("Your production brief is ready. No credits or payments were used.");
- });;
+  if(!user||!supabase){openAuth("signup");voiceStatus.textContent="Log in to use your free generation credits.";return;}
+  const sections=[["Intro",$("sectionIntro").value],["Verse 1",$("sectionVerse1").value],["Pre-chorus",$("sectionPre").value],["Chorus",$("sectionChorus").value],["Verse 2",$("sectionVerse2").value],["Bridge",$("sectionBridge").value],["Final chorus",$("sectionFinalChorus").value],["Outro",$("sectionOutro").value]].filter(x=>x[1].trim()).map(x=>x[0]+": "+x[1].trim()).join("\n");
+  const transitions=[["Verse to pre-chorus",$("transitionVersePre").value],["Pre-chorus to chorus",$("transitionPreChorus").value],["Chorus to verse 2",$("transitionChorusVerse").value],["Bridge to final chorus",$("transitionBridgeFinal").value]].filter(x=>x[1].trim()).map(x=>x[0]+": "+x[1].trim()).join("\n");
+  if(!$("preserveVocal").checked){voiceStatus.textContent="Please keep the original vocal separate. Instrumental-only generation is required.";return;}
+  const button=$("generateVoiceBeat");button.disabled=true;button.textContent="Creating instrumental…";
+  voiceStatus.textContent="Sending your instrumental instructions to the AI music engine. Your original vocal is not uploaded or changed.";
+  try{
+   const {data:started,error:startError}=await supabase.functions.invoke("mzanzi-generate-instrumental",{body:{
+    action:"generate",genre:$("beatGenre").value,mood:$("beatMood").value,tempo:$("beatTempo").value,
+    language:$("beatLanguage").value,instruments:$("beatInstruments").value,direction:$("beatInstructions").value,
+    sections,transitions
+   }});
+   if(startError)throw startError;
+   const jobId=started?.job_id;if(!jobId)throw new Error(started?.error||"The music engine did not return a job ID.");
+   $("beatBriefResults").classList.remove("hidden");
+   $("beatBriefResults").textContent="Generation started. Your vocal remains separate. This may take a few minutes.";
+   let completed=false;
+   for(let attempt=0;attempt<36;attempt++){
+    await new Promise(resolve=>setTimeout(resolve,10000));
+    voiceStatus.textContent="Creating your instrumental… checking progress ("+(attempt+1)+"/36).";
+    const {data:status,error:statusError}=await supabase.functions.invoke("mzanzi-generate-instrumental",{body:{action:"status",job_id:jobId}});
+    if(statusError)throw statusError;
+    if(status?.status==="completed"&&status.audio_url){
+     const audioResponse=await fetch(status.audio_url);if(!audioResponse.ok)throw new Error("The beat was saved, but the preview could not be loaded.");
+     const audioBlob=await audioResponse.blob();
+     addAudio("AI instrumental · "+$("beatGenre").value,audioBlob,{generated:true,jobId});
+     completed=true;voiceStatus.textContent="Your instrumental is ready and has been added as a separate multitrack track. Your original vocal is unchanged.";
+     $("beatBriefResults").textContent="Instrumental generated successfully. Listen to it alongside your original vocal in the multitrack studio.";
+     say("Your instrumental is ready. One generation credit has been used.");await showAccount();break;
+    }
+    if(status?.status==="failed"||status?.error)throw new Error(status.error||"The generation did not complete.");
+   }
+   if(!completed)throw new Error("The generation is taking longer than expected. Your song job is saved; please check your song list again shortly.");
+  }catch(err){
+   voiceStatus.textContent="Generation could not be completed: "+(err.message||"Please try again.");
+   say(err.message||"Music generation failed. No MZANZI credit should be deducted.");
+  }finally{button.disabled=false;button.textContent="Generate my instrumental ✦";}
+ });
 
 
  // Manual vocal mastering, beat version comparison and project persistence/export.
