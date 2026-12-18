@@ -55,10 +55,33 @@
  }
  function escapeHtml(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
  $("upgradeBtn").addEventListener("click",()=>say("Paid subscriptions will be activated after we connect a payment provider. No payment is being collected yet."));
- $("composer").addEventListener("submit",e=>{
+ $("composer").addEventListener("submit",async e=>{
   e.preventDefault();const idea=prompt.value.trim();if(!idea)return say("Please describe your song.");
-  if(!user){openAuth("signup");return say("Register or log in first to use your artist credits.");}
-  say("Your song brief is ready, but the authorised AI music engine is not connected yet. No credit has been used. We will activate generation only after the provider is approved and securely connected.");
+  if(!user||!supabase){openAuth("signup");return say("Register or log in first to generate music.");}
+  const button=$("generateBtn");button.disabled=true;button.textContent="Generating instrumental…";
+  say("Your instrumental request has been sent to the AI music engine.");
+  try{
+   const {data:started,error:startError}=await supabase.functions.invoke("mzanzi-generate-instrumental",{body:{
+    action:"generate",genre:$("genre").value,mood:$("mood").value,tempo:$("tempo")?.value||"Match the vocal",
+    language:$("language").value,direction:idea,instruments:"Create a complete instrumental backing track in the selected genre. No vocals, singing, speech or vocal samples."
+   }});
+   if(startError)throw startError;
+   const jobId=started?.job_id;if(!jobId)throw new Error(started?.error||"The music engine did not return a job ID.");
+   let complete=false;
+   for(let attempt=0;attempt<36;attempt++){
+    await new Promise(resolve=>setTimeout(resolve,10000));
+    const {data:status,error:statusError}=await supabase.functions.invoke("mzanzi-generate-instrumental",{body:{action:"status",job_id:jobId}});
+    if(statusError)throw statusError;
+    if(status?.status==="completed"&&status.audio_url){
+     const response=await fetch(status.audio_url);if(!response.ok)throw new Error("Your instrumental was saved, but its preview could not be loaded.");
+     const blob=await response.blob();addAudio("AI instrumental · "+$("genre").value,blob,{generated:true,jobId});
+     complete=true;say("Your AI instrumental is ready in the multitrack studio.");await showAccount();break;
+    }
+    if(status?.status==="failed"||status?.error)throw new Error(status.error||"The AI generation failed.");
+   }
+   if(!complete)throw new Error("Your request is still processing. It has been saved; please check your song list shortly.");
+  }catch(err){say(err.message||"AI generation failed. No credit should be deducted unless the finished instrumental was saved.");}
+  finally{button.disabled=false;button.innerHTML="Generate instrumental <span>✦</span>";}
  });
  if(supabase){supabase.auth.getSession().then(({data})=>{if(data.session){user=data.session.user;showAccount();}});supabase.auth.onAuthStateChange((_event,session)=>{if(session){user=session.user;}else if(user){user=null;$("artistAccount").classList.add("hidden");$("accountBtn").textContent="Artist login / Register";}});}
 
