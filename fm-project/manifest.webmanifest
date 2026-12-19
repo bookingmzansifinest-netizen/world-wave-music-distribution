@@ -1,1 +1,1 @@
-{"name":"FM PROJECT","short_name":"FM PROJECT","description":"Organisation finance and payment records","start_url":"./","scope":"./","display":"standalone","background_color":"#f4f7f5","theme_color":"#102b25","icons":[]}
+{"name":"FM PROJECT","short_name":"FM PROJECT","description":"Independent organisation finance and payment records","start_url":"./","scope":"./","display":"standalone","background_color":"#f4f7f5","theme_color":"#102b25","icons":[{"src":"./icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}
